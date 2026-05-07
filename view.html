@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>View Remote Screen</title>
+  <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; text-align: center; padding: 30px; }
+    input { padding: 10px; font-size: 16px; width: 250px; margin-right: 10px; }
+    button { padding: 12px 24px; font-size: 16px; background: #0d3b5c; color: white; border: none; border-radius: 10px; cursor: pointer; }
+    video { width: 100%; max-width: 800px; margin-top: 20px; border: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <h1>Watch Remote Screen</h1>
+  <p>Enter the Connection ID shown on the sharing device:</p>
+  <div>
+    <input type="text" id="remoteIdInput" placeholder="Connection ID">
+    <button id="connectBtn">Connect</button>
+  </div>
+  <div id="status"></div>
+  <video id="remoteVideo" autoplay playsinline></video>
+
+  <script>
+    const remoteIdInput = document.getElementById('remoteIdInput');
+    const connectBtn = document.getElementById('connectBtn');
+    const statusDiv = document.getElementById('status');
+    const video = document.getElementById('remoteVideo');
+
+    connectBtn.addEventListener('click', () => {
+      const remoteId = remoteIdInput.value.trim();
+      if (!remoteId) {
+        statusDiv.textContent = 'Please enter an ID.';
+        return;
+      }
+
+      statusDiv.textContent = 'Connecting...';
+      connectBtn.disabled = true;
+
+      // Create a Peer with a random ID
+      const peer = new Peer();
+
+      peer.on('open', (id) => {
+        // Call the sharer
+        const call = peer.call(remoteId, new MediaStream()); // we send a dummy stream
+        call.on('stream', (remoteStream) => {
+          video.srcObject = remoteStream;
+          statusDiv.textContent = 'Connected! Viewing remote screen.';
+        });
+        call.on('error', (err) => {
+          statusDiv.textContent = 'Call error: ' + err.message;
+          connectBtn.disabled = false;
+        });
+        call.on('close', () => {
+          statusDiv.textContent = 'Connection closed.';
+          video.srcObject = null;
+          connectBtn.disabled = false;
+        });
+      });
+
+      peer.on('error', (err) => {
+        statusDiv.textContent = 'Error: ' + err.message;
+        connectBtn.disabled = false;
+      });
+    });
+  </script>
+</body>
+</html>

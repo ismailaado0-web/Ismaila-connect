@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Share My Screen</title>
+  <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; text-align: center; padding: 30px; }
+    button { padding: 14px 30px; font-size: 18px; background: #0d3b5c; color: white; border: none; border-radius: 10px; cursor: pointer; }
+    button:disabled { opacity: 0.5; }
+    .id-box { margin-top: 20px; font-size: 20px; background: #f0f0f0; padding: 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Share Your Screen</h1>
+  <p>Click the button below, then grant screen‑sharing permission.</p>
+  <button id="startBtn">Start Sharing</button>
+  <div id="status"></div>
+  <div class="id-box" id="peerIdDisplay" style="display:none;">Your ID: <span id="peerIdSpan"></span></div>
+
+  <script>
+    const startBtn = document.getElementById('startBtn');
+    const statusDiv = document.getElementById('status');
+    const peerIdDisplay = document.getElementById('peerIdDisplay');
+    const peerIdSpan = document.getElementById('peerIdSpan');
+
+    let peer;
+    let currentCall;
+
+    startBtn.addEventListener('click', async () => {
+      startBtn.disabled = true;
+      statusDiv.textContent = 'Requesting screen access...';
+
+      try {
+        // Capture screen (user must choose a window / entire screen)
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: false
+        });
+
+        statusDiv.textContent = 'Screen captured. Connecting to PeerJS...';
+
+        // Create a Peer (ID will be randomly assigned)
+        peer = new Peer();
+
+        peer.on('open', (id) => {
+          peerIdSpan.textContent = id;
+          peerIdDisplay.style.display = 'block';
+          statusDiv.textContent = 'Waiting for viewer to connect...';
+        });
+
+        peer.on('call', (call) => {
+          statusDiv.textContent = 'Incoming connection... answering.';
+          call.answer(stream);
+          currentCall = call;
+
+          call.on('close', () => {
+            statusDiv.textContent = 'Viewer disconnected. Still sharing.';
+          });
+        });
+
+        peer.on('error', (err) => {
+          statusDiv.textContent = 'Error: ' + err.message;
+        });
+
+        // If user stops sharing via browser UI, clean up
+        stream.getVideoTracks()[0].addEventListener('ended', () => {
+          statusDiv.textContent = 'Screen sharing stopped.';
+          if (currentCall) currentCall.close();
+          peer.destroy();
+          startBtn.disabled = false;
+          peerIdDisplay.style.display = 'none';
+        });
+
+      } catch (err) {
+        statusDiv.textContent = 'Permission denied or error: ' + err.message;
+        startBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
